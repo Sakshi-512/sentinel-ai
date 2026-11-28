@@ -1,0 +1,10 @@
+20000 frames through tracker + rules + index in 12.9s = 1,551 frames/s; 5046 objects, 16 entities, 5467 alerts
+  search 'person': 20 rows in 2.4 ms
+  find blue trucks: 100 rows in 1.1 ms
+  list alerts: 5467 rows in 16.6 ms
+
+Projected model tokens for 24 h of video at 1681 tokens/frame:
+  every frame at 24 fps             2,073,600 frames    3485.7 M tokens
+  one frame per second                 86,400 frames     145.2 M tokens
+  one per 5 s (heartbeat only)         17,280 frames      29.0 M tokens
+  change-triggered sampling lands between the last two rows, depending on how busy the scene is.

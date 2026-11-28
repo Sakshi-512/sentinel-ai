@@ -1,0 +1,12 @@
+flowchart LR
+  V[Video clip] --> S[Sampler<br/>change + heartbeat<br/>day / night profile]
+  S --> A[Analyzer<br/>Claude vision to strict JSON<br/>cache, retry, repair]
+  TEL[Simulated telemetry<br/>time, zone, altitude, battery] --> R
+  A --> T[Tracker<br/>same vehicle? visits<br/>measured motion]
+  T --> R[Rules<br/>loitering, roaming, after-hours,<br/>repeat vehicle, restricted zone,<br/>drone health, low visibility]
+  T --> DB[(SQLite index<br/>frames + full-text search<br/>objects, entities, alerts, log)]
+  R --> DB
+  A -. "previous-frame context" .-> A
+  DB --> AG[Analyst agent<br/>LangChain + tools + memory]
+  AG --> UI[Dashboard and CLI<br/>alerts, frame index, chat, summary]
+  DB --> UI

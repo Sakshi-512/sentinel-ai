@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sentinel Drone Analyst</title>
+<style>
+:root{--bg:#0d1420;--panel:#141d2e;--panel2:#1a2538;--line:#26344d;--text:#e6ecf5;--muted:#93a1b8;--accent:#4da3ff;
+--crit:#ff6b6b;--warn:#ffb454;--info:#5db8ff;--ok:#5dd6a2}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 -apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:17px;margin:0;letter-spacing:.2px}
+h1 small{color:var(--muted);font-weight:400;margin-left:8px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
+.pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--muted)}
+.pill b{color:var(--text);margin-right:4px}
+.mode{font-size:12px;border-radius:6px;padding:3px 9px;border:1px solid var(--line)}
+.mode.ai{color:var(--ok);border-color:#2f6b55}.mode.offline{color:var(--warn);border-color:#6b5230}
+.summary{margin:14px 20px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;display:flex;gap:12px;align-items:center}
+.summary p{margin:0;flex:1}
+button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
+button:hover{border-color:var(--accent)}button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+main{display:grid;grid-template-columns:320px 1fr 360px;gap:16px;padding:16px 20px 28px}
+@media(max-width:1200px){main{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;color:var(--muted);margin:0 0 10px}
+.alert{border:1px solid var(--line);border-left-width:4px;border-radius:7px;padding:8px 10px;margin-bottom:8px;background:var(--panel2)}
+.alert.critical{border-left-color:var(--crit)}.alert.warning{border-left-color:var(--warn)}.alert.info{border-left-color:var(--info)}
+.sev{font-size:11px;font-weight:700;letter-spacing:.6px}
+.sev.critical{color:var(--crit)}.sev.warning{color:var(--warn)}.sev.info{color:var(--info)}
+.alert .t{color:var(--muted);font-size:12px;float:right}
+.empty{color:var(--muted);font-style:italic}
+.log div{padding:4px 0;border-bottom:1px solid var(--line);font-size:13px}.log span{color:var(--muted);margin-right:8px;font-variant-numeric:tabular-nums}
+.filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.filters button[aria-pressed=true]{background:#1d3b63;border-color:var(--accent)}
+.clip{margin-bottom:18px}
+.cliphead{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-weight:600}
+.tag{font-size:11px;font-weight:600;border-radius:5px;padding:2px 7px;background:var(--panel2);border:1px solid var(--line);color:var(--muted)}
+.tag.syn{color:var(--warn);border-color:#6b5230}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.card{background:var(--panel2);border:1px solid var(--line);border-radius:8px;overflow:hidden;cursor:pointer;text-align:left;padding:0;color:inherit}
+.card:hover{border-color:var(--accent)}
+.card img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#000}
+.card .b{padding:7px 9px}
+.card .m{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:5px}
+.chip{font-size:11px;border-radius:5px;padding:1px 6px;background:#203253}
+.chip.person{background:#4a2a3a}.chip.vehicle{background:#1f4a3d}
+.warnb{font-size:11px;color:var(--warn)}
+.chat{display:flex;flex-direction:column;height:520px}
+.msgs{flex:1;overflow:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px}
+.msg{padding:8px 10px;border-radius:8px;white-space:pre-wrap;word-wrap:break-word;max-width:94%}
+.msg.u{background:#1d3b63;align-self:flex-end}.msg.a{background:var(--panel2);border:1px solid var(--line)}
+.sugg{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.sugg button{font-size:12px;padding:4px 9px}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:8px 10px;font:inherit}
+.ent{padding:6px 0;border-bottom:1px solid var(--line);font-size:13px}.ent span{color:var(--muted)}
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:12px;max-width:860px;width:92vw;padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.65)}
+dialog img{width:100%;border-radius:8px;background:#000}
+dialog pre{background:var(--bg);border:1px solid var(--line);padding:10px;border-radius:8px;overflow:auto;font-size:12px;max-height:240px;white-space:pre-wrap;word-break:break-word}
+.row{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sentinel <small id="site"></small></h1>
+  <span id="mode" class="mode"></span>
+  <div class="pills" id="pills"></div>
+</header>
+<div class="summary"><p id="summary">Press “Summarise” for a one-sentence overview of the day.</p><button id="sumBtn">Summarise</button></div>
+<main>
+  <div>
+    <section><h2>Alerts</h2><div id="alerts"></div></section>
+    <section style="margin-top:16px"><h2>Activity log</h2><div id="log" class="log"></div></section>
+    <section style="margin-top:16px"><h2>People &amp; vehicles</h2><div id="entities"></div></section>
+  </div>
+  <section><h2>Frame index</h2>
+    <div class="filters" id="filters" role="group" aria-label="Filter frames"></div>
+    <div id="timeline"></div>
+  </section>
+  <section class="chat"><h2>Ask the analyst</h2>
+    <div class="msgs" id="msgs" aria-live="polite"></div>
+    <div class="sugg" id="sugg"></div>
+    <form id="form"><input type="text" id="q" placeholder="e.g. show all truck events" aria-label="Question" autocomplete="off"><button>Ask</button></form>
+  </section>
+</main>
+<dialog id="dlg"></dialog>
+<script>
+const $=id=>document.getElementById(id);
+function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
+ for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
+let S=null,filter='all';
+async function load(){S=await (await fetch('/api/state')).json();render()}
+function render(){
+  $('site').textContent=S.site;
+  const m=$('mode');m.textContent=S.mode==='ai'?'AI agent':'Offline mode (no API key)';m.className='mode '+S.mode;
+  const st=S.stats;$('pills').replaceChildren(...[['Frames',st.frames],['Objects',st.objects],['People/vehicles',st.entities],['Alerts',st.alerts],['Critical',st.critical],['Tokens',(st.input_tokens+st.output_tokens).toLocaleString()]].map(([k,v])=>h('span',{class:'pill'},h('b',{},v),k)));
+  $('alerts').replaceChildren(...(S.alerts.length?S.alerts.map(a=>h('div',{class:'alert '+a.severity},h('span',{class:'t'},a.time),h('div',{class:'sev '+a.severity},a.severity.toUpperCase()),h('div',{},a.message))):[h('div',{class:'empty'},'No alerts.')]));
+  $('log').replaceChildren(...(S.events.length?S.events.map(e=>h('div',{},h('span',{},e.time),e.message)):[h('div',{class:'empty'},'Nothing logged yet.')]));
+  $('entities').replaceChildren(...(S.entities.length?S.entities.map(e=>h('div',{class:'ent'},e.label,' ',h('span',{},`· ${e.kind} · ${e.visits} visit${e.visits>1?'s':''} · ${e.first}–${e.last}`))):[h('div',{class:'empty'},'None yet.')]));
+  const opts=[['all','All frames'],['person','People'],['vehicle','Vehicles'],['empty','Nothing seen'],['poor','Poor visibility']];
+  $('filters').replaceChildren(...opts.map(([k,l])=>h('button',{type:'button','aria-pressed':String(filter===k),onclick:()=>{filter=k;render()}},l)));
+  const keep=f=>filter==='all'||(filter==='empty'&&!f.objects.length)||(filter==='poor'&&f.visibility!=='good')||f.objects.some(o=>o.kind===filter);
+  const groups={};S.frames.filter(keep).forEach(f=>(groups[f.clip]=groups[f.clip]||[]).push(f));
+  const clipInfo=Object.fromEntries(S.clips.map(c=>[c.id,c]));
+  const out=Object.entries(groups).map(([id,fr])=>{const c=clipInfo[id]||{};
+    return h('div',{class:'clip'},h('div',{class:'cliphead'},id,h('span',{class:'tag'},c.zone||''),c.synthetic?h('span',{class:'tag syn'},'AI-generated clip'):null,h('span',{class:'tag'},`${fr.length} frames`)),
+      h('div',{class:'cards'},...fr.map(f=>h('button',{class:'card',onclick:()=>openFrame(f.id)},h('img',{src:'/'+f.thumb,alt:'Frame at '+f.time,loading:'lazy'}),
+        h('div',{class:'b'},h('div',{class:'m'},h('span',{},f.time),h('span',{},f.reason)),
+          f.visibility!=='good'?h('div',{class:'warnb'},'Visibility: '+f.visibility.replace('_',' ')):null,
+          h('div',{class:'chips'},...(f.objects.length?f.objects.map(o=>h('span',{class:'chip '+o.kind},`${o.kind} · ${o.action}`)):[h('span',{class:'chip'},'nothing seen')])))))))});
+  $('timeline').replaceChildren(...(out.length?out:[h('div',{class:'empty'},'No frames match this filter.')]));
+}
+async function openFrame(id){
+  const f=await (await fetch('/api/frame/'+id)).json();const d=$('dlg');
+  const info={scene:f.scene,visibility:f.visibility,drone:{altitude_m:f.altitude_m,battery_pct:f.battery_pct},uncertainties:JSON.parse(f.uncertainties||'[]'),
+    objects:f.objects.map(o=>({entity:o.entity_id,kind:o.kind,what:o.description,model_said:o.model_action,final_action:o.action,motion:o.motion,confidence:o.confidence,plate:o.plate}))};
+  d.replaceChildren(h('div',{class:'row'},h('strong',{},`Frame ${f.id} · ${f.zone} · clip ${f.clip_id} @ ${f.t_video.toFixed(1)}s`),h('button',{onclick:()=>d.close()},'Close')),
+    h('img',{src:'/'+f.thumb,alt:'Frame '+f.id}),h('pre',{},JSON.stringify(info,null,2)));d.showModal();
+}
+function say(text,cls){const m=h('div',{class:'msg '+cls},text);$('msgs').append(m);$('msgs').scrollTop=1e9;return m}
+async function ask(q){if(!q.trim())return;say(q,'u');const w=say('Thinking…','a');
+  try{const r=await fetch('/api/ask',{method:'POST',body:JSON.stringify({question:q})});const j=await r.json();w.textContent=j.answer||('Error: '+(j.error||'unknown'))}
+  catch(e){w.textContent='Could not reach the server.'}}
+$('form').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value;$('q').value='';ask(q)});
+['Show all truck events','Who was at the gate after midnight?','What alerts were raised?','What objects were in the video?'].forEach(s=>$('sugg').append(h('button',{type:'button',onclick:()=>ask(s)},s)));
+$('sumBtn').addEventListener('click',async()=>{$('summary').textContent='Summarising…';
+  try{const j=await (await fetch('/api/summary',{method:'POST',body:'{}'})).json();$('summary').textContent=j.summary||('Error: '+j.error)}catch(e){$('summary').textContent='Could not reach the server.'}});
+load();
+</script>
+</body>
+</html>

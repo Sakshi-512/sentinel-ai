@@ -1,0 +1,63 @@
+# Settings for the demo "day" at one property. Edit this file, not the code.
+# The clips are short, so each one has a `time_scale`: how many simulated seconds pass per video second.
+# (30 means 8 s of video stands for 4 minutes of real time, so "loiters for 3 minutes" can be demonstrated.)
+
+[site]
+name = "Demo property, Pune"
+night_start = "22:00"
+night_end = "05:00"
+loiter_s = 180               # stays this long (simulated seconds) = loitering
+revisit_count = 3            # or comes back this many times = roaming
+visit_gap_s = 90             # unseen this long = the visit is over
+restricted_zones = ["back path"]
+min_altitude_m = 5
+max_altitude_m = 60
+low_battery_pct = 20
+model = "claude-sonnet-5-5"
+
+[[clip]]
+id = "gate-night"
+path = "videos/gate_night.mp4"          # person at the gate (AI-generated clip)
+zone = "main gate"
+profile = "day"                         # this clip has heavy falling particles: the sensitive night profile would send every frame
+start = "00:01"
+time_scale = 30
+battery_start = 40
+battery_drain_per_min = 0.5
+synthetic = true
+note = "AI-generated (Veo)"
+
+[[clip]]
+id = "path-night"
+path = "videos/scooter_night.mp4"       # real footage: rider on a kick scooter, dark and rainy
+zone = "back path"
+profile = "night"
+start = "02:15"
+time_scale = 10
+battery_start = 23
+battery_drain_per_min = 0.6
+note = "Real footage, 4K, night, rain. Zone label is ours."
+
+[[clip]]
+id = "driveway-day"
+path = "videos/truck_day.mp4"           # blue Ford F-150 drives in (AI-generated clip)
+zone = "driveway"
+profile = "day"
+start = "12:00"
+time_scale = 20
+battery_start = 80
+battery_drain_per_min = 0.2
+synthetic = true
+note = "AI-generated (Veo)"
+
+# Optional: replay the truck clip as a second visit to demonstrate the "arrived twice today" rule.
+# It is the SAME file played again, so label it as such in your report.
+# [[clip]]
+# id = "driveway-day-2"
+# path = "videos/truck_day.mp4"
+# zone = "driveway"
+# profile = "day"
+# start = "16:30"
+# time_scale = 20
+# synthetic = true
+# note = "Same clip replayed to test the repeat-vehicle rule"

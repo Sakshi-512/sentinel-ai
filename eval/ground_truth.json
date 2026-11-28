@@ -1,0 +1,107 @@
+{
+  "note": "Labels written by looking at the frames. CHECK THEM YOURSELF (play the clip, pause at each second) and fix any that are wrong: your own labels are what make the evaluation yours.",
+  "frames": [
+    {
+      "clip": "driveway-day",
+      "t": 0,
+      "label": "blue pickup truck at the gate",
+      "expect": {
+        "people": 0,
+        "vehicles": 1,
+        "vehicle_color": "blue",
+        "vehicle_type": "truck"
+      }
+    },
+    {
+      "clip": "driveway-day",
+      "t": 3,
+      "label": "blue Ford F-150 on the driveway",
+      "expect": {
+        "people": 0,
+        "vehicles": 1,
+        "vehicle_color": "blue",
+        "vehicle_type": "truck"
+      }
+    },
+    {
+      "clip": "driveway-day",
+      "t": 6,
+      "label": "blue pickup near the garage",
+      "expect": {
+        "people": 0,
+        "vehicles": 1,
+        "vehicle_color": "blue",
+        "vehicle_type": "truck"
+      }
+    },
+    {
+      "clip": "gate-night",
+      "t": 0,
+      "label": "person walking toward the gate, seen from behind",
+      "expect": {
+        "people": 1,
+        "vehicles": 0
+      }
+    },
+    {
+      "clip": "gate-night",
+      "t": 4,
+      "label": "person adjusting hood",
+      "expect": {
+        "people": 1,
+        "vehicles": 0
+      }
+    },
+    {
+      "clip": "gate-night",
+      "t": 7,
+      "label": "person standing, hands in pockets",
+      "expect": {
+        "people": 1,
+        "vehicles": 0
+      }
+    },
+    {
+      "clip": "path-night",
+      "t": 0,
+      "label": "empty path",
+      "expect": {
+        "people": 0,
+        "vehicles": 0
+      }
+    },
+    {
+      "clip": "path-night",
+      "t": 4,
+      "label": "person in orange, walking away",
+      "expect": {
+        "people": 1
+      }
+    },
+    {
+      "clip": "path-night",
+      "t": 16,
+      "label": "rider on scooter facing camera",
+      "expect": {
+        "people": 1
+      }
+    },
+    {
+      "clip": "path-night",
+      "t": 24,
+      "label": "empty path",
+      "expect": {
+        "people": 0,
+        "vehicles": 0
+      }
+    },
+    {
+      "clip": "path-night",
+      "t": 36,
+      "label": "person in orange, small and dim",
+      "expect": {
+        "people": 1
+      }
+    }
+  ]
+}
