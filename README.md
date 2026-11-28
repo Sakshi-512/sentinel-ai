@@ -62,29 +62,30 @@ The model itself is checked separately by `python -m sentinel eval` against fram
 - The LangChain layer is a thin wrapper and depends on installed LangChain/LangGraph versions; fall back with `--backend native`.
 - Boxes returned by the model are approximate, so motion is only reliable for clear movement.
 
-## AI tools used
-AI tools used and how I worked with them
+## AI tools used and how I worked with them
+**My role was the product and engineering decisions, the testing and the verification. Claude (Anthropic), working as a coding agent, wrote most of the code, the tests and the first drafts of the docs.**
 
-My role was the product and engineering decisions, the testing and the verification. Claude (Anthropic), working as a coding agent, wrote most of the code, the tests and the first drafts of the docs.
+**Decisions I made**
+- **Rejected the first prototype.** The AI's first version used text descriptions in place of video. I rejected it and required real footage, a real vision model and production-level quality.
+- **Chose the vision setup.** Claude's vision model through the API, run on my own machine, with no GPU needed.
+- **Designed the test footage.** I picked or created a clip for each feature: real night footage of a rider circling a path (loitering and poor visibility), a person at a gate at midnight, and a truck arriving (vehicle logging). I generated the last two with Veo because I couldn't find suitable real footage.
+- **Set the cost strategy.** Send a frame only when the scene changes, instead of every frame or a fixed rate.
+- **Defined loitering.** Someone circling a gate casually is as suspicious as someone standing still, because a person trying not to look suspicious won't stand still.
+- **Set the output contract.** Strict JSON with an explicit "unsure" option, so the rules can act on fields and the model is never forced to guess.
+- **Chose the time reasoning.** Code measures motion between frames, and the model gets the previous frame's description. This came from seeing that a single frame can't show movement.
+- **Defined vehicle identity.** A vehicle is recognised by its attributes: colour, type, make, model and plate.
+- **Used LangChain for the agent**, to match the stack named in the brief.
 
-Decisions I made:
+**How I verified it**
+I ran the full system on my Mac against the real Claude API. I checked the alerts against what actually happens in each clip, tested the agent's answers (it correctly refused to invent a second truck visit), wrote the evaluation labels and corrected one after checking the footage.
 
-Rejected the first prototype. The AI's first version used text descriptions in place of video. I rejected it and required real footage, a real vision model and production-level quality.
-Chose the vision setup. Claude's vision model through the API, run on my own machine, with no GPU needed.
-Designed the test footage. I picked or created a clip for each feature: real night footage of a rider circling a path (loitering and poor visibility), a person at a gate at midnight, and a truck arriving (vehicle logging). I generated the last two with Veo because I couldn't find suitable real footage.
-Set the cost strategy. Send a frame only when the scene changes, instead of every frame or a fixed rate.
-Defined loitering. Someone circling a gate casually is as suspicious as someone standing still, because a person trying not to look suspicious won't stand still.
-Set the output contract. Strict JSON with an explicit "unsure" option, so the rules can act on fields and the model is never forced to guess.
-Chose the time reasoning. Code measures motion between frames, and the model gets the previous frame's description. This came from seeing that a single frame can't show movement.
-Defined vehicle identity. A vehicle is recognised by its attributes: colour, type, make, model and plate.
-Used LangChain for the agent, to match the stack named in the brief.
+**What testing changed**
+- A truck called "parked" while driving led to measured motion.
+- Too many frames on a moving truck led to a minimum gap.
+- A dark, small person was missed until a night profile was added.
+- "Pickup" and "truck" broke search until labels were normalised.
 
-How I verified it: I ran the full system on my Mac against the real Claude API. I checked the alerts against what actually happens in each clip, tested the agent's answers (it correctly refused to invent a second truck visit), wrote the evaluation labels and corrected one after checking the footage.
-
-What testing changed: a truck "parked" while driving led to measured motion. Too many frames on a moving truck led to a minimum gap. A dark, small person was missed until a night profile was added. "Pickup" and "truck" broke search until labels were normalised.
-
-What I learned:
-
-One frame can't tell you what's happening. The model saw the truck clearly but called it "parked" while it was driving in. Understanding a video means comparing frames over time, and that's a job for code, not the model.
-Cost is a design decision, not an afterthought. Sending every frame would have been about 2 million frames a day. Sending only when the scene changes, plus a heartbeat so a still person isn't missed, cut that to a small fraction. Choosing the thresholds taught me that a dark, rainy scene and a sunny driveway need different settings.
-An agent is only trustworthy if it can say "I don't know". I gave it tools that query the stored data, instead of letting it answer from memory. When I asked whether the same truck came twice, it said it had found only one visit instead of inventing a second.
+**What I learned**
+- **One frame can't tell you what's happening.** The model saw the truck clearly but called it "parked" while it was driving in. Understanding a video means comparing frames over time, and that's a job for code, not the model.
+- **Cost is a design decision, not an afterthought.** Sending every frame would have been about 2 million frames a day. Sending only when the scene changes, plus a heartbeat so a still person isn't missed, cut that to a small fraction. Choosing the thresholds taught me that a dark, rainy scene and a sunny driveway need different settings.
+- **An agent is only trustworthy if it can say "I don't know".** I gave it tools that query the stored data, instead of letting it answer from memory. When I asked whether the same truck came twice, it said it had found only one visit instead of inventing a second.
