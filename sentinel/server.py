@@ -3,6 +3,7 @@ import json
 import os
 import re
 import threading
+import traceback
 import time
 from collections import OrderedDict, deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -67,7 +68,8 @@ class Limiter:
             return True
 
 
-def make_handler(store: Store, out_dir: str, cfg, agent_factory, limiter: "Limiter" = None, note: str = ""):
+def make_handler(store: Store, out_dir: str, cfg, agent_factory, limiter: "Limiter" = None, note: str = "",
+                 ai_enabled: bool = None):
     """agent_factory() -> a new agent. Each visitor session gets its own agent, so conversations
     (follow-up memory) never mix between visitors. One AI call runs at a time."""
     agents = OrderedDict()
@@ -103,6 +105,13 @@ def make_handler(store: Store, out_dir: str, cfg, agent_factory, limiter: "Limit
             self._send(code, json.dumps(obj).encode())
 
         def do_GET(self):
+            try:
+                self._get()
+            except Exception as e:                  # report, never drop the connection silently
+                traceback.print_exc()
+                self._json({"error": f"{type(e).__name__}: {e}"}, 500)
+
+        def _get(self):
             path = self.path.split("?")[0]
             if path in ("/", "/index.html"):
                 return self._send(200, (STATIC / "dashboard.html").read_bytes(), "text/html; charset=utf-8")
@@ -110,7 +119,10 @@ def make_handler(store: Store, out_dir: str, cfg, agent_factory, limiter: "Limit
                 return self._send(200, b"ok", "text/plain")
             if path == "/api/state":
                 st = build_state(store, cfg)
-                st["mode"] = "offline" if isinstance(agent_for("probe"), OfflineAnalyst) else "ai"
+                if ai_enabled is None:
+                    st["mode"] = "offline" if isinstance(agent_for("probe"), OfflineAnalyst) else "ai"
+                else:
+                    st["mode"] = "ai" if ai_enabled else "offline"
                 st["note"] = note
                 return self._json(st)
             m = re.match(r"^/thumbs/(\d+)\.jpg$", path)
@@ -167,6 +179,7 @@ def make_handler(store: Store, out_dir: str, cfg, agent_factory, limiter: "Limit
                             cache["summary"], cache["summary_key"] = ag.summarize(), key
                     return self._json({"summary": cache["summary"]})
             except Exception as e:          # never let one bad question kill the server
+                traceback.print_exc()
                 return self._json({"error": f"{type(e).__name__}: {e}"}, 500)
             self._send(404, b"not found", "text/plain")
 
@@ -189,7 +202,7 @@ def serve(db: str, out: str, config: str, port: int = 8000, backend: str = "lang
     limiter = Limiter(int(os.environ.get("SENTINEL_ASKS_PER_IP_HOUR", 20)), int(os.environ.get("SENTINEL_ASKS_PER_DAY", 150))) if public else None
     note = os.environ.get("SENTINEL_DEMO_NOTE", "")
     try:
-        srv = ThreadingHTTPServer((host, port), make_handler(store, out, cfg, factory, limiter, note))
+        srv = ThreadingHTTPServer((host, port), make_handler(store, out, cfg, factory, limiter, note, has_key))
     except OSError:
         raise SystemExit(f"Port {port} is already in use by another program. Try:  python -m sentinel serve --port {port + 501}")
     print(f"Dashboard: http://{'127.0.0.1' if host == '0.0.0.0' else host}:{port}   (Ctrl+C to stop)" +

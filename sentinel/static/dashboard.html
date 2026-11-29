@@ -102,7 +102,7 @@ function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k
  for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 let S=null,filter='all';
 const SID=(()=>{try{let s=sessionStorage.getItem('sid');if(!s){s=Math.random().toString(36).slice(2);sessionStorage.setItem('sid',s)}return s}catch(e){return Math.random().toString(36).slice(2)}})();
-async function load(){S=await (await fetch('/api/state')).json();render()}
+async function load(){try{const r=await fetch('/api/state');S=await r.json();if(!r.ok||S.error)throw new Error(S.error||('HTTP '+r.status));render()}catch(e){$('summary').textContent='Could not load data: '+e.message}}
 function render(){
   $('site').textContent=S.site;
   const nb=$('note');if(S.note){nb.textContent=S.note;nb.hidden=false}else{nb.hidden=true}
