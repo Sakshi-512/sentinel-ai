@@ -53,7 +53,7 @@ def cmd_summary(a):
 
 def cmd_serve(a):
     from .server import serve
-    serve(a.db, a.out, a.config, a.port, a.backend)
+    serve(a.db, a.out, a.config, a.port, a.backend, a.host)
 
 
 def cmd_eval(a):
@@ -92,7 +92,8 @@ def main(argv=None):
             s.add_argument("question")
         s.set_defaults(fn=fn)
     s = sub.add_parser("serve", help="open the dashboard")
-    s.add_argument("--port", type=int, default=8000)
+    s.add_argument("--port", type=int, default=int(os.environ.get("PORT", 8000)))
+    s.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to accept outside connections (deployment); turns on AI usage limits")
     s.add_argument("--backend", choices=["langchain", "native"], default="langchain")
     s.set_defaults(fn=cmd_serve)
     e = sub.add_parser("eval", help="score the model against hand-labelled frames")

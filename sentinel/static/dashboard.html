@@ -17,6 +17,7 @@ h1 small{color:var(--muted);font-weight:400;margin-left:8px}
 .pill b{color:var(--text);margin-right:4px}
 .mode{font-size:12px;border-radius:6px;padding:3px 9px;border:1px solid var(--line)}
 .mode.ai{color:var(--ok);border-color:#2f6b55}.mode.offline{color:var(--warn);border-color:#6b5230}
+.note{margin:14px 20px 0;padding:10px 14px;border:1px solid #6b5230;border-radius:8px;color:var(--warn);background:var(--panel)}
 .summary{margin:14px 20px 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;display:flex;gap:12px;align-items:center}
 .summary p{margin:0;flex:1}
 button{font:inherit;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:7px;padding:6px 12px;cursor:pointer}
@@ -76,6 +77,7 @@ dialog pre{background:var(--bg);border:1px solid var(--line);padding:10px;border
   <span id="mode" class="mode"></span>
   <div class="pills" id="pills"></div>
 </header>
+<div class="note" id="note" hidden></div>
 <div class="summary"><p id="summary">Press “Summarise” for a one-sentence overview of the day.</p><button id="sumBtn">Summarise</button></div>
 <main>
   <div>
@@ -99,9 +101,11 @@ const $=id=>document.getElementById(id);
 function h(tag,attrs={},...kids){const e=document.createElement(tag);for(const[k,v]of Object.entries(attrs)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else e.setAttribute(k,v)}
  for(const c of kids.flat()){if(c==null)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
 let S=null,filter='all';
+const SID=(()=>{try{let s=sessionStorage.getItem('sid');if(!s){s=Math.random().toString(36).slice(2);sessionStorage.setItem('sid',s)}return s}catch(e){return Math.random().toString(36).slice(2)}})();
 async function load(){S=await (await fetch('/api/state')).json();render()}
 function render(){
   $('site').textContent=S.site;
+  const nb=$('note');if(S.note){nb.textContent=S.note;nb.hidden=false}else{nb.hidden=true}
   const m=$('mode');m.textContent=S.mode==='ai'?'AI agent':'Offline mode (no API key)';m.className='mode '+S.mode;
   const st=S.stats;$('pills').replaceChildren(...[['Frames',st.frames],['Objects',st.objects],['People/vehicles',st.entities],['Alerts',st.alerts],['Critical',st.critical],['Tokens',(st.input_tokens+st.output_tokens).toLocaleString()]].map(([k,v])=>h('span',{class:'pill'},h('b',{},v),k)));
   $('alerts').replaceChildren(...(S.alerts.length?S.alerts.map(a=>h('div',{class:'alert '+a.severity},h('span',{class:'t'},a.time),h('div',{class:'sev '+a.severity},a.severity.toUpperCase()),h('div',{},a.message))):[h('div',{class:'empty'},'No alerts.')]));
@@ -132,14 +136,14 @@ async function openFrame(id){
 }
 function say(text,cls){const m=h('div',{class:'msg '+cls},text);$('msgs').append(m);$('msgs').scrollTop=1e9;return m}
 async function ask(q){if(!q.trim())return;say(q,'u');const w=say('Thinking…','a');
-  try{const r=await fetch('/api/ask',{method:'POST',body:JSON.stringify({question:q})});const j=await r.json();w.textContent=j.answer||('Error: '+(j.error||'unknown'));
+  try{const r=await fetch('/api/ask',{method:'POST',body:JSON.stringify({question:q,session:SID})});const j=await r.json();w.textContent=j.answer||('Error: '+(j.error||'unknown'));
     if(j.frames&&j.frames.length){w.append(h('div',{class:'stripnote'},`Frames the analyst looked at (${j.frames.length}) · click to open`),
       h('div',{class:'strip'},...j.frames.map(f=>h('button',{type:'button',onclick:()=>openFrame(f.id),title:`${f.zone} · ${f.time}`},h('img',{src:'/'+f.thumb,alt:'Frame at '+f.time}),h('span',{},f.time)))));$('msgs').scrollTop=1e9}}
   catch(e){w.textContent='Could not reach the server.'}}
 $('form').addEventListener('submit',e=>{e.preventDefault();const q=$('q').value;$('q').value='';ask(q)});
 ['Show all truck events','Who was at the gate after midnight?','What alerts were raised?','What objects were in the video?'].forEach(s=>$('sugg').append(h('button',{type:'button',onclick:()=>ask(s)},s)));
 $('sumBtn').addEventListener('click',async()=>{$('summary').textContent='Summarising…';
-  try{const j=await (await fetch('/api/summary',{method:'POST',body:'{}'})).json();$('summary').textContent=j.summary||('Error: '+j.error)}catch(e){$('summary').textContent='Could not reach the server.'}});
+  try{const j=await (await fetch('/api/summary',{method:'POST',body:JSON.stringify({session:SID})})).json();$('summary').textContent=j.summary||('Error: '+j.error)}catch(e){$('summary').textContent='Could not reach the server.'}});
 load();
 </script>
 </body>
