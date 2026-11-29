@@ -28,12 +28,12 @@ A drone sits on a property and films. Nobody can watch all that video. **Sentine
 | File | In plain words |
 |---|---|
 | `cameras.toml` | Settings: which clips, where, night hours, how long is "loitering" |
-| `sampler.py` | Picks which frames are worth looking at |
+| `sampler.py` | Picks which frames are worth looking at; live mode keeps only the newest frame |
 | `analyzer.py` | Asks Claude to describe a frame; checks and caches the answer |
 | `tracker.py` | Same vehicle? visits? moving or parked? |
 | `rules.py` | The alert rules |
 | `telemetry.py` | Simulated drone clock, altitude, battery |
-| `store.py` | The database and all the questions you can ask it |
+| `store.py` | The database, all the questions you can ask it, paging and cleanup (prune) |
 | `pipeline.py` | Runs a frame through all of the above in order |
 | `agent.py` | The question-answering agent (LangChain + tools + memory) |
 | `server.py` + `static/dashboard.html` | The web dashboard |
@@ -56,3 +56,8 @@ A drone sits on a property and films. Nobody can watch all that video. **Sentine
 13. **Scalability?** The code path (tracker + rules + index) handled ~1,900 frames/s on a laptop-class machine in our test and queries take milliseconds; the model call is the bottleneck, which sampling controls.
 14. **What did AI tools do vs you?** *(Answer this one yourself, truthfully.)*
 15. **What failed along the way?** The sampler was too eager on a moving truck (fixed with a minimum gap), too blind to a small dark person at night (fixed with a night profile), and the model called a driving truck "parked" (fixed with measured motion). Say these: they show real engineering.
+16. **How would it work live?** `run --live` or a stream URL in `cameras.toml`: a background reader keeps only the newest frame, so while Claude is busy older frames are dropped and the system never falls behind. Tested by playing a file in real time; not tested on a real drone stream.
+17. **Do you store every frame?** Every *analysed* frame: a thumbnail, a database row with time, zone, telemetry and description, and a row per object. Skipped frames are near-duplicates; the heartbeat guarantees coverage.
+18. **What about cost on a quiet night?** The heartbeat is 5 s only while something is in view, 60 s when empty: about 1,440 heartbeat frames a day instead of 17,000.
+19. **Won't storage grow forever?** `prune --days 7` deletes old frames, thumbnails and search entries but keeps alerts and the log. The dashboard loads 200 frames at a time.
+20. **Multiple cameras?** Not built: clips run one after another. Each camera would get its own worker and a server database; all database code is in one file, so the swap is contained.

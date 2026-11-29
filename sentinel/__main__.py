@@ -23,11 +23,16 @@ def cmd_run(a):
         store.clear()
     an = ClaudeAnalyzer(cfg.site.model, cache_dir=os.path.join(a.out, "cache"))
     pipe = Pipeline(cfg, an, store, a.out, on_alert=lambda al: print("  ALERT ", al, flush=True),
-                    on_log=lambda m: print("  log   ", m, flush=True))
+                    on_log=lambda m: print("  log   ", m, flush=True), live=a.live)
+    if a.live:
+        print("Live mode: real-time playback / stream; the newest frame is always the one judged, stale frames are skipped.")
     print(f"Processing {len(cfg.clips)} clip(s)...")
     n = pipe.run_all()
     u = an.usage_summary()
     print(f"\nDone: {n} frames analysed. {store.stats()['alerts']} alert(s).")
+    if a.live and pipe.live_stats:
+        ls = pipe.live_stats
+        print(f"Live: {ls.get('frames_read', 0)} frames arrived, {ls.get('frames_looked_at', 0)} looked at, {n} sent to the model.")
     print(f"Claude usage: {u['api_calls']} calls, {u['cache_hits']} cache hits, {u['input_tokens']} in / {u['output_tokens']} out tokens, {u['failures']} failed parses.")
 
 
@@ -57,6 +62,12 @@ def cmd_eval(a):
     run_eval(a.truth, a.config, a.out)
 
 
+def cmd_prune(a):
+    store = Store(a.db)
+    n = store.prune(a.days * 86400, a.out)
+    print(f"Deleted {n} frame(s) older than {a.days} day(s), with their thumbnails. Alerts and the activity log are kept.")
+
+
 def cmd_stats(a):
     s = Store(a.db)
     print(s.stats())
@@ -72,6 +83,7 @@ def main(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run", help="analyse the clips in cameras.toml")
     r.add_argument("--fresh", action="store_true", help="clear the index first")
+    r.add_argument("--live", action="store_true", help="play clips in real time like a live feed (stream URLs are always live)")
     r.set_defaults(fn=cmd_run)
     for name, fn in (("ask", cmd_ask), ("summary", cmd_summary)):
         s = sub.add_parser(name)
@@ -86,6 +98,9 @@ def main(argv=None):
     e = sub.add_parser("eval", help="score the model against hand-labelled frames")
     e.add_argument("--truth", default="eval/ground_truth.json")
     e.set_defaults(fn=cmd_eval)
+    pr = sub.add_parser("prune", help="retention: delete frames and thumbnails older than N days")
+    pr.add_argument("--days", type=float, default=7)
+    pr.set_defaults(fn=cmd_prune)
     sub.add_parser("stats").set_defaults(fn=cmd_stats)
     a = p.parse_args(argv)
     os.makedirs(a.out, exist_ok=True)

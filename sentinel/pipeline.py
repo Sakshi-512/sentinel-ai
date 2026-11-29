@@ -8,7 +8,7 @@ from .analyzer import Analyzer, context_line
 from .config import Config, Clip
 from .models import Alert, hhmm, hhmmss
 from .rules import Ctx, default_rules
-from .sampler import pick_frames
+from .sampler import live_picks, pick_frames
 from .store import Store
 from .telemetry import telemetry_at
 from .tracker import Tracker
@@ -17,7 +17,7 @@ from .tracker import Tracker
 class Pipeline:
     def __init__(self, cfg: Config, analyzer: Analyzer, store: Store, out_dir: str = "out",
                  rules=None, on_alert: Optional[Callable[[Alert], None]] = None,
-                 on_log: Optional[Callable[[str], None]] = None, picker=pick_frames):
+                 on_log: Optional[Callable[[str], None]] = None, picker=pick_frames, live: bool = False):
         self.cfg, self.analyzer, self.store = cfg, analyzer, store
         self.out = Path(out_dir)
         (self.out / "thumbs").mkdir(parents=True, exist_ok=True)
@@ -26,6 +26,9 @@ class Pipeline:
         self.on_alert = on_alert or (lambda a: None)
         self.on_log = on_log or (lambda m: None)
         self.picker = picker
+        self.live = live                    # True: real-time source, always the newest frame (see sampler.live_picks)
+        self.active = True                  # was anything in view in the last analysed frame? drives the heartbeat
+        self.live_stats: dict = {}
         self.alerts: List[Alert] = []
 
     def _log(self, t, kind, msg, entity_id=None, frame_id=None):
@@ -47,6 +50,7 @@ class Pipeline:
         cv2.imwrite(str(self.out / rel), thumb, [cv2.IMWRITE_JPEG_QUALITY, 80])
         self.store.set_thumb(fid, rel)
 
+        self.active = any(o.kind in ("person", "vehicle", "animal") for o in analysis.objects)
         sightings = self.tracker.update(tel.t_clock, clip.zone, analysis.objects)
         for s in sightings:
             self.store.add_object(fid, s, tel.t_clock, clip.zone)
@@ -67,11 +71,18 @@ class Pipeline:
         return analysis
 
     def run_clip(self, clip: Clip) -> int:
-        path = Path(clip.path)
-        if not path.is_absolute():
-            path = self.cfg.base / path
+        src = clip.path
+        if "://" not in src and not Path(src).is_absolute():      # stream URLs are used as they are
+            src = str(self.cfg.base / src)
+        self.active = True
+        if self.live or "://" in src:
+            picks = live_picks(src, clip.profile, is_active=lambda: self.active, stats=self.live_stats)
+        elif self.picker is pick_frames:
+            picks = pick_frames(src, clip.profile, is_active=lambda: self.active)
+        else:
+            picks = self.picker(src, clip.profile)                 # custom pickers (tests, demo fixture)
         prev, n = None, 0
-        for pick in self.picker(str(path), clip.profile):
+        for pick in picks:
             a = self.process_frame(clip, pick.t, pick.frame, pick.reason, prev)
             prev, n = (a, pick.t), n + 1
         self._close_visits(self.tracker.flush(), clip.zone)

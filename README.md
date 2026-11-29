@@ -13,7 +13,7 @@ pip install -r requirements.txt
 export ANTHROPIC_API_KEY="your-key"          # never commit this
 mkdir -p videos                               # put gate_night.mp4, scooter_night.mp4, truck_day.mp4 here (see cameras.toml)
 
-python -m pytest -q tests                     # 74 tests, no API key or video needed
+python -m pytest -q tests                     # 86 tests, no API key or video needed
 python -m sentinel run --fresh                # analyse the clips (real Claude calls; results are cached)
 python -m sentinel serve                      # dashboard at http://127.0.0.1:8000
 python -m sentinel ask "show all truck events"
@@ -48,7 +48,7 @@ Large videos: `python scripts/shrink_video.py in.mp4 out.mp4 1280` (GitHub rejec
 | Config in `cameras.toml` | Per-camera profiles, zones, thresholds and the simulated clock without touching code. |
 
 ## Testing
-`python -m pytest -q tests`: **74 tests** covering parsing and validation, the API wrapper (cache, retry, repair, failure), sampler behaviour (change, cooldown, heartbeat, night sensitivity), vehicle matching, visits, motion, every alert rule (including boundary times), the index and its search-injection safety, the agent loop (scripted model), the offline analyst, evaluation scoring, the HTTP server (including bad requests and path traversal) and a scale check. As a sanity check we deliberately broke five behaviours and the suite failed each time.
+`python -m pytest -q tests`: **86 tests** covering parsing and validation, the API wrapper (cache, retry, repair, failure), sampler behaviour (change, cooldown, heartbeat, night sensitivity), vehicle matching, visits, motion, every alert rule (including boundary times), the index and its search-injection safety, the agent loop (scripted model), the offline analyst, evaluation scoring, the HTTP server (including bad requests and path traversal) and a scale check. As a sanity check we deliberately broke five behaviours and the suite failed each time.
 The model itself is checked separately by `python -m sentinel eval` against frames labelled by hand (`eval/ground_truth.json`).
 
 ## Simulated parts (honest list)

@@ -14,20 +14,27 @@ from .store import Store
 STATIC = Path(__file__).parent / "static"
 
 
+def frame_cards(store: Store, frames) -> list:
+    objs = {}
+    for o in store.objects_for_frames([f["id"] for f in frames]):
+        objs.setdefault(o["frame_id"], []).append({"entity_id": o["entity_id"], "kind": o["kind"], "what": o["description"],
+                                                   "action": o["action"], "confidence": o["confidence"], "motion": o["motion"]})
+    return [{"id": f["id"], "clip": f["clip_id"], "t": f["t_clock"], "time": hhmmss(f["t_clock"]), "video_t": round(f["t_video"], 1),
+             "zone": f["zone"], "scene": f["scene"], "visibility": f["visibility"], "reason": f["reason"],
+             "thumb": f["thumb"], "objects": objs.get(f["id"], []), "battery": f["battery_pct"], "altitude": f["altitude_m"]}
+            for f in sorted(frames, key=lambda f: f["id"])]
+
+
+PAGE = 200
+
+
 def build_state(store: Store, cfg) -> dict:
     clips = {c.id: {"id": c.id, "zone": c.zone, "synthetic": c.synthetic, "note": c.note, "profile": c.profile,
                     "time_scale": c.time_scale} for c in (cfg.clips if cfg else [])}
-    objs = {}
-    for o in store.find_objects(limit=100000):
-        objs.setdefault(o["frame_id"], []).append({"entity_id": o["entity_id"], "kind": o["kind"], "what": o["description"],
-                                                   "action": o["action"], "confidence": o["confidence"], "motion": o["motion"]})
-    frames = []
-    for f in store.frames(limit=100000):
-        frames.append({"id": f["id"], "clip": f["clip_id"], "t": f["t_clock"], "time": hhmmss(f["t_clock"]), "video_t": round(f["t_video"], 1),
-                       "zone": f["zone"], "scene": f["scene"], "visibility": f["visibility"], "reason": f["reason"],
-                       "thumb": f["thumb"], "objects": objs.get(f["id"], []), "battery": f["battery_pct"], "altitude": f["altitude_m"]})
-    return {"site": cfg.site.name if cfg else "", "stats": store.stats(), "clips": list(clips.values()), "frames": frames,
-            "alerts": [dict(a, time=hhmmss(a["t_clock"])) for a in store.alerts()],
+    page = store.frames_page(PAGE)
+    frames = frame_cards(store, page)
+    return {"site": cfg.site.name if cfg else "", "stats": store.stats(), "clips": list(clips.values()), "frames": frames, "has_more": len(page) == PAGE,
+            "alerts": [dict(a, time=hhmmss(a["t_clock"])) for a in store.alerts()[-200:]],
             "entities": [dict(e, first=hhmm(e["first_seen"]), last=hhmm(e["last_seen"])) for e in store.entities()],
             "events": [dict(e, time=hhmmss(e["t_clock"])) for e in store.events(500)]}
 
@@ -71,6 +78,10 @@ def make_handler(store: Store, out_dir: str, cfg, agent_factory):
             if m:
                 f = store.frame(int(m.group(1)))
                 return self._json(f) if f else self._json({"error": "not found"}, 404)
+            if path == "/api/frames":
+                m = re.search(r"[?&]before=(\d+)", self.path)
+                page = store.frames_page(PAGE, int(m.group(1)) if m else None)
+                return self._json({"frames": frame_cards(store, page), "has_more": len(page) == PAGE})
             if path == "/api/search":
                 q = re.search(r"[?&]q=([^&]*)", self.path)
                 from urllib.parse import unquote_plus
@@ -88,7 +99,12 @@ def make_handler(store: Store, out_dir: str, cfg, agent_factory):
                     q = str(body.get("question", "")).strip()[:500]
                     if not q:
                         return self._json({"error": "empty question"}, 400)
-                    return self._json({"answer": agent().ask(q)})
+                    ag = agent()
+                    answer = ag.ask(q)
+                    ids = list(getattr(ag, "last_frames", []) or [])[:12]
+                    frames = [{"id": f["id"], "time": hhmmss(f["t_clock"]), "zone": f["zone"], "thumb": f["thumb"]}
+                              for f in store.frames_by_ids(ids)]
+                    return self._json({"answer": answer, "frames": frames})
                 if self.path == "/api/summary":
                     return self._json({"summary": agent().summarize()})
             except Exception as e:          # never let one bad question kill the server

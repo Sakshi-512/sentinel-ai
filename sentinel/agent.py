@@ -46,16 +46,28 @@ class Tools:
 
     def __init__(self, store: Store):
         self.store = store
+        self.frames_seen: List[int] = []     # frames the tools returned during the current question
+
+    def _note(self, ids):
+        for i in ids:
+            if i not in self.frames_seen:
+                self.frames_seen.append(int(i))
+
+    def take_frames(self) -> List[int]:
+        out, self.frames_seen = self.frames_seen, []
+        return out
 
     def search_frames(self, query: str) -> str:
         """Full-text search over frame descriptions, e.g. 'hood gate' or 'blue truck'."""
-        return json.dumps([{"frame_id": r["id"], "time": hhmm(r["t_clock"]), "zone": r["zone"], "scene": r["scene"]}
-                           for r in self.store.search_frames(query, 15)])
+        rows = self.store.search_frames(query, 15)
+        self._note(r["id"] for r in rows)
+        return json.dumps([{"frame_id": r["id"], "time": hhmm(r["t_clock"]), "zone": r["zone"], "scene": r["scene"]} for r in rows])
 
     def find_objects(self, kind: str = "", color: str = "", vehicle_type: str = "", zone: str = "",
                      start: str = "", end: str = "") -> str:
         """List sightings. kind: person|vehicle|animal. vehicle_type: truck|car|van|suv|scooter... start/end as HH:MM."""
         rows = self.store.find_objects(kind or None, color or None, vehicle_type or None, zone or None, _t(start), _t(end))
+        self._note(r["frame_id"] for r in rows[:40])
         return json.dumps([_obj(r) for r in rows[:40]] if rows else [])
 
     def list_entities(self, kind: str = "") -> str:
@@ -78,6 +90,7 @@ class Tools:
         f = self.store.frame(int(frame_id))
         if not f:
             return json.dumps({"error": "no such frame"})
+        self._note([f["id"]])
         return json.dumps({"frame_id": f["id"], "time": hhmm(f["t_clock"]), "zone": f["zone"], "scene": f["scene"],
                            "visibility": f["visibility"], "drone": {"altitude_m": f["altitude_m"], "battery_pct": f["battery_pct"]},
                            "objects": [_obj(o) for o in f["objects"]], "uncertainties": json.loads(f["uncertainties"] or "[]")})
@@ -140,6 +153,13 @@ class NativeAgent:
         return self.client
 
     def ask(self, question: str) -> str:
+        self.tools.take_frames()
+        self.last_frames: List[int] = []
+        answer = self._ask(question)
+        self.last_frames = self.tools.take_frames()
+        return answer
+
+    def _ask(self, question: str) -> str:
         self.history.append({"role": "user", "content": question})
         specs, reg = claude_tool_specs(self.tools), self.tools.registry()
         for _ in range(self.max_steps):
@@ -186,8 +206,10 @@ class LangChainAgent:
             from langgraph.checkpoint.memory import MemorySaver as InMemorySaver
         self.store, self.thread_id = store, thread_id
         self.llm = ChatAnthropic(model=model, max_tokens=2000)
+        self.tools = Tools(store)
+        self.last_frames: List[int] = []
         tools = [StructuredTool.from_function(f, name=n, description=(f.__doc__ or "").strip())
-                 for n, f in Tools(store).registry().items()]
+                 for n, f in self.tools.registry().items()]
         try:
             from langchain.agents import create_agent
             self.agent = create_agent(self.llm, tools, system_prompt=SYSTEM, checkpointer=InMemorySaver())
@@ -196,8 +218,10 @@ class LangChainAgent:
             self.agent = create_react_agent(self.llm, tools, prompt=SYSTEM, checkpointer=InMemorySaver())
 
     def ask(self, question: str) -> str:
+        self.tools.take_frames()
         r = self.agent.invoke({"messages": [{"role": "user", "content": question}]},
                               config={"configurable": {"thread_id": self.thread_id}})
+        self.last_frames = self.tools.take_frames()
         return _text_of(r["messages"][-1].content).strip() or "I could not produce an answer."
 
     def summarize(self) -> str:
@@ -209,11 +233,16 @@ class OfflineAnalyst:
 
     def __init__(self, store: Store):
         self.store, self.tools = store, Tools(store)
+        self.last_frames: List[int] = []
 
     def summarize(self) -> str:
         return fallback_summary(self.store)
 
     def ask(self, question: str) -> str:
+        self.last_frames = []
+        return self._ask(question)
+
+    def _ask(self, question: str) -> str:
         q = question.lower()
         if re.search(r"\b(summary|summari[sz]e|overview)\b", q):
             return self.summarize()
@@ -229,8 +258,10 @@ class OfflineAnalyst:
         times = re.findall(r"\b\d{1,2}:\d{2}\b", q)
         if kind or vt or color or times:
             rows = self.store.find_objects(kind, color, vt, None, _t(times[0]) if times else None, _t(times[1]) if len(times) > 1 else None)
+            self.last_frames = list(dict.fromkeys(r["frame_id"] for r in rows[:30]))
             return "\n".join(f"{hhmm(o['t_clock'])} {o['description']} ({o['action']}) at {o['zone']}" for o in rows[:30]) or "No matching events."
         hits = self.store.search_frames(question)
+        self.last_frames = [h["id"] for h in hits]
         return "\n".join(f"{hhmm(h['t_clock'])} [{h['zone']}] {h['scene']}" for h in hits) or "I found nothing matching that."
 
 

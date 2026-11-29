@@ -4,8 +4,10 @@ Everything the agent, dashboard and tests ask goes through this one class, so th
 system never writes SQL.
 """
 import json
+import os
 import re
 import sqlite3
+import time
 from typing import Dict, List, Optional
 
 from .models import Alert, Detection, FrameAnalysis, Telemetry
@@ -15,7 +17,7 @@ CREATE TABLE IF NOT EXISTS frames(
   id INTEGER PRIMARY KEY AUTOINCREMENT, clip_id TEXT, t_video REAL, t_clock REAL, zone TEXT,
   lat REAL, lon REAL, altitude_m REAL, battery_pct REAL,
   visibility TEXT, scene TEXT, uncertainties TEXT, text TEXT, reason TEXT, thumb TEXT,
-  input_tokens INTEGER, output_tokens INTEGER, cached INTEGER);
+  input_tokens INTEGER, output_tokens INTEGER, cached INTEGER, created_at REAL);
 CREATE VIRTUAL TABLE IF NOT EXISTS frames_fts USING fts5(text, content='frames', content_rowid='id');
 CREATE TABLE IF NOT EXISTS objects(
   id INTEGER PRIMARY KEY AUTOINCREMENT, frame_id INTEGER, entity_id INTEGER, kind TEXT, description TEXT,
@@ -41,10 +43,15 @@ def _fts_query(q: str) -> str:
 
 
 class Store:
-    def __init__(self, path: str = ":memory:"):
+    def __init__(self, path: str = ":memory:", clock=time.time):
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        self.clock = clock
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(frames)")}
+        if "created_at" not in cols:                       # databases made before this column existed
+            self.db.execute("ALTER TABLE frames ADD COLUMN created_at REAL")
+        self.db.execute("CREATE INDEX IF NOT EXISTS frames_created ON frames(created_at)")
 
     # ---------------- writes ----------------
     def add_frame(self, clip_id: str, t_video: float, tel: Telemetry, a: FrameAnalysis, reason: str, thumb: str = "") -> int:
@@ -52,9 +59,9 @@ class Store:
                                       for o in a.objects])
         cur = self.db.execute(
             "INSERT INTO frames(clip_id,t_video,t_clock,zone,lat,lon,altitude_m,battery_pct,visibility,scene,uncertainties,text,reason,thumb,"
-            "input_tokens,output_tokens,cached) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "input_tokens,output_tokens,cached,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (clip_id, t_video, tel.t_clock, tel.zone, tel.lat, tel.lon, tel.altitude_m, tel.battery_pct, a.visibility, a.scene,
-             json.dumps(a.uncertainties), text, reason, thumb, a.input_tokens, a.output_tokens, int(a.cached)))
+             json.dumps(a.uncertainties), text, reason, thumb, a.input_tokens, a.output_tokens, int(a.cached), self.clock()))
         fid = cur.lastrowid
         self.db.execute("INSERT INTO frames_fts(rowid,text) VALUES(?,?)", (fid, text))
         return fid
@@ -121,6 +128,48 @@ class Store:
             sql += " AND t_clock<=?"
             args.append(end)
         return self._rows(sql + " ORDER BY t_clock, id LIMIT ?", args + [limit])
+
+    def frames_page(self, limit: int = 200, before_id: Optional[int] = None) -> List[Dict]:
+        """Newest frames first, one page at a time (the dashboard never loads a whole day at once)."""
+        if before_id is not None:
+            return self._rows("SELECT * FROM frames WHERE id<? ORDER BY id DESC LIMIT ?", (int(before_id), int(limit)))
+        return self._rows("SELECT * FROM frames ORDER BY id DESC LIMIT ?", (int(limit),))
+
+    def objects_for_frames(self, ids: List[int]) -> List[Dict]:
+        ids = [int(i) for i in ids]
+        if not ids:
+            return []
+        marks = ",".join("?" * len(ids))
+        return self._rows(f"SELECT * FROM objects WHERE frame_id IN ({marks}) ORDER BY id", ids)
+
+    def prune(self, older_than_s: float, out_dir: Optional[str] = None) -> int:
+        """Retention: delete frames (rows, search entries, objects, thumbnails) older than the cutoff.
+        Alerts, the activity log and entities are kept. Frames with no created_at (old databases) are kept."""
+        cutoff = self.clock() - older_than_s
+        rows = self._rows("SELECT id, text, thumb FROM frames WHERE created_at IS NOT NULL AND created_at < ?", (cutoff,))
+        for r in rows:
+            self.db.execute("INSERT INTO frames_fts(frames_fts, rowid, text) VALUES('delete', ?, ?)", (r["id"], r["text"]))
+            if out_dir and r["thumb"]:
+                try:
+                    os.remove(os.path.join(out_dir, r["thumb"]))
+                except FileNotFoundError:
+                    pass
+        ids = [r["id"] for r in rows]
+        for i in range(0, len(ids), 500):
+            chunk = ids[i:i + 500]
+            marks = ",".join("?" * len(chunk))
+            self.db.execute(f"DELETE FROM objects WHERE frame_id IN ({marks})", chunk)
+            self.db.execute(f"DELETE FROM frames WHERE id IN ({marks})", chunk)
+        self.db.commit()
+        return len(ids)
+
+    def frames_by_ids(self, ids: List[int]) -> List[Dict]:
+        """Small cards for frames, in time order (used to show the frames behind an answer)."""
+        ids = [int(i) for i in ids][:200]
+        if not ids:
+            return []
+        marks = ",".join("?" * len(ids))
+        return self._rows(f"SELECT id,clip_id,t_clock,t_video,zone,scene,thumb FROM frames WHERE id IN ({marks}) ORDER BY t_clock,id", ids)
 
     def frame(self, frame_id: int) -> Optional[Dict]:
         r = self._rows("SELECT * FROM frames WHERE id=?", (frame_id,))
