@@ -74,7 +74,7 @@ The model itself is checked separately by `python -m sentinel eval` against fram
 - **Set the output contract.** Strict JSON with an explicit "unsure" option, so the rules can act on fields and the model is never forced to guess.
 - **Chose the time reasoning.** Code measures motion between frames, and the model gets the previous frame's description. This came from seeing that a single frame can't show movement.
 - **Defined vehicle identity.** A vehicle is recognised by its attributes: colour, type, make, model and plate.
-- **Used LangChain for the agent**, to match the stack named in the brief.
+- **Used LangChain for the agent**, a widely used agent framework.
 
 **How I verified it**
 I ran the full system on my Mac against the real Claude API. I checked the alerts against what actually happens in each clip, tested the agent's answers (it correctly refused to invent a second truck visit), wrote the evaluation labels and corrected one after checking the footage.

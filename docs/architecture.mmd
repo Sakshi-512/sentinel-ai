@@ -1,0 +1,14 @@
+flowchart LR
+  V[Video clip or live stream<br/>live mode keeps only the newest frame] --> S[Sampler<br/>change + heartbeat + min gap<br/>day / night profile]
+  S --> A[Analyzer<br/>Claude vision to strict JSON<br/>cache, retry, repair]
+  A -. "previous-frame context" .-> A
+  A -. "anything in view? sets heartbeat 5 s or 60 s" .-> S
+  TEL[Simulated telemetry<br/>time, zone, GPS, altitude, battery] --> R
+  TEL --> DB
+  A --> T[Tracker<br/>same vehicle? visits<br/>measured motion]
+  T --> R[Rules<br/>loitering, roaming, after-hours,<br/>repeat vehicle, restricted zone,<br/>drone health, low visibility]
+  T --> DB[(SQLite index<br/>frames + full-text search<br/>objects, entities, alerts, log<br/>prune for retention)]
+  R --> DB
+  DB --> AG[Analyst agent<br/>LangChain + tools + memory]
+  AG --> UI[Dashboard and CLI<br/>alerts, paged frame index,<br/>chat with matching frames, summary]
+  DB --> UI
