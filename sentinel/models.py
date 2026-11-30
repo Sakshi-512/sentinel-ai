@@ -15,7 +15,7 @@ def hhmmss(seconds: float) -> str:
 
 @dataclass
 class Telemetry:
-    """What the drone itself reports with each frame (simulated, as the brief allows)."""
+    """What the drone itself reports with each frame (simulated)."""
     t_clock: float          # simulated wall-clock, seconds since midnight
     zone: str
     lat: float

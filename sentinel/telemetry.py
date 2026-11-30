@@ -1,4 +1,4 @@
-"""Simulated drone telemetry. The brief allows simulating it; the values are deterministic so tests can rely on them."""
+"""Simulated drone telemetry. The values are deterministic so tests can rely on them."""
 import math
 from .config import Clip
 from .models import Telemetry

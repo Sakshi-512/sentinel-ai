@@ -52,7 +52,7 @@ Large videos: `python scripts/shrink_video.py in.mp4 out.mp4 1280` (GitHub rejec
 The model itself is checked separately by `python -m sentinel eval` against frames labelled by hand (`eval/ground_truth.json`).
 
 ## Simulated parts (honest list)
-- **Telemetry is simulated** (clock, zone, altitude, battery), as the brief allows. Clips are short, so `time_scale` stretches video seconds into simulated clock seconds (e.g. 8 s of video = 4 minutes) so durations like "3 minutes" can be shown.
+- **Telemetry is simulated** (clock, zone, altitude, battery). Clips are short, so `time_scale` stretches video seconds into simulated clock seconds (e.g. 8 s of video = 4 minutes) so durations like "3 minutes" can be shown.
 - Two of the three sample clips are **AI-generated** (marked in the dashboard). One is real night footage.
 - Zone names are our labels.
 

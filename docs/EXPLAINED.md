@@ -8,7 +8,7 @@ A drone sits on a property and films. Nobody can watch all that video. **Sentine
 2. **Analyzer** sends the frame to Claude with strict instructions to reply in JSON: kind (person/vehicle), colour, type, make, action, rough position, how sure, and what it cannot tell. If the reply is broken it asks once more; if the same frame was seen before it reuses the saved answer (free). *Why JSON: the program can only act on neat fields, not paragraphs.*
 3. **Tracker** decides **is this the same vehicle as before?** (colour, type, make, model, plate: a score), groups sightings into **visits** (someone seen, gone for a while, back = visit 2) and works out **motion** from how the object's box moved between frames. *Why code decides: one picture can't show movement. In our test Claude called a driving truck "parked"; the code corrects it.*
 4. **Rules** check the new facts: person staying too long = **loitering**; person who keeps coming back = **roaming**; anyone arriving at night = **after hours**; same vehicle second visit = **"arrived twice"**; someone in a restricted zone; drone battery or altitude; picture too dark to trust. Each fires **once per episode**. Night makes alerts more serious.
-3b. **Telemetry** (time, zone, altitude, battery) is simulated, as the brief allows.
+3b. **Telemetry** (time, zone, altitude, battery) is simulated.
 5. **Index** (SQLite database with full-text search) stores the frame, a thumbnail, every object, every entity, every alert and the activity log. *This is the "frame-by-frame index".*
 6. **Agent** answers questions. It has **tools** (search frames, find objects, list entities, get alerts...) that read the index. It may only answer from what the tools return, and it **remembers the conversation**, so "was it the same one?" works.
 7. **Dashboard** shows alerts, the log, vehicles/people, every analysed frame as a thumbnail, and a chat box.
@@ -51,7 +51,7 @@ A drone sits on a property and films. Nobody can watch all that video. **Sentine
 8. **How does the agent avoid making things up?** It only has tools over the index, the instructions say answer only from results, and "found nothing" is an allowed answer.
 9. **What context does the agent keep?** Conversation history (follow-ups) and the database for everything else, so we never stuff all frames into the prompt.
 10. **How did you test it?** 74 automated tests, mutation sanity checks (we broke five behaviours on purpose and the tests caught each), and a hand-labelled evaluation of the model's descriptions.
-11. **Did you use real video and real telemetry?** Three clips: one real night clip, two AI-generated (labelled). Telemetry is simulated, as the brief allows.
+11. **Did you use real video and real telemetry?** Three clips: one real night clip, two AI-generated (labelled). Telemetry is simulated.
 12. **What would you improve?** Adaptive thresholds per camera, a stronger identity model (embeddings or plates), real GPS/telemetry, multi-camera tracking, a smaller local model for the first-pass "anything here?" check, live streaming.
 13. **Scalability?** The code path (tracker + rules + index) handled ~1,900 frames/s on a laptop-class machine in our test and queries take milliseconds; the model call is the bottleneck, which sampling controls.
 14. **What did AI tools do vs you?** *(Answer this one yourself, truthfully.)*
